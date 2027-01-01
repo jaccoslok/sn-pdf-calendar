@@ -15,6 +15,9 @@ The implementation uses ReportLab's coordinate-based PDF API because it provides
 
 ## Setup
 
+Install [Python 3](https://www.python.org/downloads/) before running the commands below.
+Verify the installation with `python3 --version`.
+
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
@@ -36,3 +39,7 @@ Generate only one device:
 ```bash
 python3 main.py --year 2027 --devices manta --week-start monday
 ```
+
+## License
+
+Licensed under the [MIT License](LICENSE).

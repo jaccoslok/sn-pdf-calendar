@@ -4,11 +4,21 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Iterable, Optional
 
-from reportlab.pdfgen import canvas
 from reportlab.pdfbase.pdfmetrics import stringWidth
+from reportlab.pdfgen import canvas
 
 from config import DeviceProfile
-from layouts import BLACK, GRAY, LIGHT_GRAY, WHITE, draw_text, draw_centered, fit_text, set_black, set_gray
+from layouts import (
+    BLACK,
+    GRAY,
+    LIGHT_GRAY,
+    WHITE,
+    draw_centered,
+    draw_text,
+    fit_text,
+    set_black,
+    set_gray,
+)
 
 
 def week_id(d: date) -> str:
