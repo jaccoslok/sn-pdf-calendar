@@ -30,6 +30,18 @@ def week_id(d: date) -> str:
     return f"week-{d.isocalendar().year}-{d.isocalendar().week:02d}"
 
 
+def outline_week_id(d: date, year: int, month: int) -> str:
+    return f"outline-{year}-{month:02d}-{week_id(d)}"
+
+
+def outline_week_months(d: date, year: int) -> range:
+    first = date(year, 1, 1)
+    last = date(year, 12, 31)
+    start = min(max(d, first), last)
+    end = min(max(d + timedelta(days=6), first), last)
+    return range(start.month, end.month + 1)
+
+
 def day_id(d: date) -> str:
     return f"day-{d.isoformat()}"
 
@@ -56,11 +68,10 @@ class PlannerGenerator:
         self.week_starts = set()
         self.start_time = time.perf_counter()
 
-    def start_page(self, key: str, title: str) -> None:
+    def start_page(self, key: str) -> None:
         c = self.c
         c.setPageSize((self.page_width, self.page_height))
         c.bookmarkPage(key)
-        c.addOutlineEntry(title, key, level=0, closed=False)
         self.destinations.add(key)
         c.setFillColorRGB(*WHITE)
         c.rect(0, 0, self.page_width, self.page_height, fill=1, stroke=0)
@@ -118,7 +129,7 @@ class PlannerGenerator:
 
     def year_page(self) -> None:
         key = year_id(self.year)
-        self.start_page(key, f"{self.year} Year Overview")
+        self.start_page(key)
         y = self.safe_header(f"{self.year}", "Year Overview")
         col_gap = 8 if not self.compact else 5
         cols = 3
@@ -194,7 +205,7 @@ class PlannerGenerator:
     def month_page(self, month: int) -> None:
         key = month_id(date(self.year, month, 1))
         name = calendar.month_name[month]
-        self.start_page(key, f"{name} {self.year}")
+        self.start_page(key)
         y = self.safe_header(f"{name} {self.year}", f"Month {month:02d}")
         nav_bottom = self.margin + 18
         if month > 1:
@@ -276,7 +287,9 @@ class PlannerGenerator:
         key = week_id(week_start_date)
         start = week_start_date
         end = start + timedelta(days=6)
-        self.start_page(key, f"Week {iso_week:02d}, {iso_year}")
+        self.start_page(key)
+        for month in outline_week_months(start, self.year):
+            self.c.bookmarkPage(outline_week_id(start, self.year, month))
         y = self.safe_header(
             f"Week {iso_week:02d}",
             f"{start.strftime('%b %-d')} to {end.strftime('%b %-d, %Y')}",
@@ -315,7 +328,7 @@ class PlannerGenerator:
 
     def daily_page(self, d: date) -> None:
         key = day_id(d)
-        self.start_page(key, d.strftime("%A, %B %-d, %Y"))
+        self.start_page(key)
         iso = d.isocalendar()
         y = self.safe_header(d.strftime("%A, %B %-d, %Y"),
                              f"Week {iso.week:02d}")
@@ -452,6 +465,28 @@ class PlannerGenerator:
         while d.year == self.year:
             self.daily_page(d)
             d += timedelta(days=1)
+
+        self.c.addOutlineEntry(f"{self.year} Year Overview", year_id(self.year), level=0)
+        for month in range(1, 13):
+            first_day = date(self.year, month, 1)
+            self.c.addOutlineEntry(
+                f"{calendar.month_name[month]} {self.year}", month_id(first_day), level=1
+            )
+            for start in week_starts:
+                if month not in outline_week_months(start, self.year):
+                    continue
+                iso = start.isocalendar()
+                self.c.addOutlineEntry(
+                    f"Week {iso.week:02d}, {iso.year}",
+                    outline_week_id(start, self.year, month),
+                    level=2,
+                )
+                for offset in range(7):
+                    d = start + timedelta(days=offset)
+                    if d.year == self.year and d.month == month:
+                        self.c.addOutlineEntry(
+                            d.strftime("%A, %B %-d, %Y"), day_id(d), level=3
+                        )
 
 
 def generate_planner(profile: DeviceProfile, year: int, week_start: str,

@@ -40,6 +40,10 @@ Generate only one device:
 python3 main.py --year 2027 --devices manta --week-start monday
 ```
 
+The PDF table of contents groups days under weeks and months. Weeks spanning
+two months appear under both. In macOS Preview, choose **View > Table of Contents**
+to see it.
+
 ## License
 
 Licensed under the [MIT License](LICENSE).
