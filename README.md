@@ -11,7 +11,7 @@ Each daily page includes ten time-log rows and two side-by-side ruled notes bloc
 | Nomad (A6 X2 / A6 X) | 336.96 x 449.28 pt | 1404 x 1872 @ 300 PPI |
 | A5 X / legacy A5 / A6 | 447.3 x 596.4 pt | 1404 x 1872 @ 226 PPI |
 
-The implementation uses ReportLab's coordinate-based PDF API because it provides precise page geometry, fast page generation, and direct support for PDF bookmarks and internal `linkRect` destinations.
+The implementation uses ReportLab's coordinate-based PDF API because it provides precise page geometry, fast page generation, and direct support for PDF bookmarks and internal `linkRect` destinations. Typography uses the bundled [Inter](https://github.com/rsms/inter) font family (SIL Open Font License 1.1), included in `fonts/`.
 
 ## Setup
 

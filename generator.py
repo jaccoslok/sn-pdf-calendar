@@ -8,11 +8,16 @@ from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen import canvas
 
 from config import DeviceProfile
+from fonts import FONT_BOLD, FONT_MEDIUM, FONT_REGULAR, FONT_SEMIBOLD
 from layouts import (
     BLACK,
+    FILL_GRAY,
     GRAY,
+    HEADER_FILL,
     LIGHT_GRAY,
+    RULE_GRAY,
     WHITE,
+    draw_box,
     draw_centered,
     draw_text,
     fit_text,
@@ -72,14 +77,15 @@ class PlannerGenerator:
     def safe_header(self, title: str, subtitle: Optional[str] = None) -> float:
         c = self.c
         set_black(c)
-        c.setFont("Helvetica-Bold", 14 if not self.compact else 12)
+        c.setFont(FONT_BOLD, 15 if not self.compact else 13)
         c.drawString(self.margin, self.page_height - self.margin - 14, title)
         if subtitle:
-            c.setFont("Helvetica", 8 if not self.compact else 7)
-            c.setFillColorRGB(*BLACK)
+            c.setFont(FONT_REGULAR, 8 if not self.compact else 7)
+            c.setFillColorRGB(*LIGHT_GRAY)
             c.drawRightString(self.page_width - self.margin,
                               self.page_height - self.margin - 12, subtitle)
-        c.setLineWidth(1)
+        c.setStrokeColorRGB(*RULE_GRAY)
+        c.setLineWidth(0.8)
         c.line(self.margin, self.page_height - self.margin - 20,
                self.page_width - self.margin, self.page_height - self.margin - 20)
         return self.page_height - self.margin - 32
@@ -90,7 +96,8 @@ class PlannerGenerator:
         c = self.c
         size = 7.5 if not self.compact else 6.8
         set_black(c)
-        c.setFont("Helvetica-Bold", size)
+        c.setFont(FONT_MEDIUM, size)
+        c.setFillColorRGB(*GRAY)
         if left:
             c.drawString(self.margin, y, left)
             c.linkRect("", left_key, (self.margin, y - 3,
@@ -126,18 +133,23 @@ class PlannerGenerator:
             x = self.margin + col * (cell_w + col_gap)
             top = y - row * cell_h
             name = calendar.month_name[month]
+            draw_box(self.c, x, top - cell_h + 14, cell_w, cell_h - 14,
+                     fill=FILL_GRAY)
             set_black(self.c)
-            self.c.setFont("Helvetica-Bold", 8 if not self.compact else 7)
-            self.c.drawString(x, top - 10, name)
-            link_w = stringWidth(name, "Helvetica-Bold", 8 if not self.compact else 7)
+            self.c.setFont(FONT_SEMIBOLD, 8 if not self.compact else 7)
+            self.c.drawString(x + 6, top - 10, name)
+            link_w = stringWidth(name, FONT_SEMIBOLD, 8 if not self.compact else 7)
             self.c.linkRect("", month_id(date(self.year, month, 1)),
-                            (x - 2, top - 13, x + link_w + 4, top), relative=1, thickness=0)
+                            (x + 4, top - 13, x + link_w + 10, top), relative=1, thickness=0)
 
             weekdays = cal.iterweekdays()
             labels = [calendar.day_abbr[i] for i in weekdays]
             grid_top = top - 18
             day_w = cell_w / 7
-            day_h = min(21, (cell_h - 24) / 6)
+            # The grid starts 30pt below the card top (weekday labels + gap)
+            # and the card ends 14pt above the cell bottom, so six rows must
+            # fit in cell_h - 44; leave 4pt bottom padding.
+            day_h = min(21, (cell_h - 48) / 6)
             for i, label in enumerate(labels):
                 draw_centered(self.c, label[:1], x + day_w * (i + 0.5),
                               grid_top - 7, 5.5 if self.compact else 6)
@@ -154,6 +166,29 @@ class PlannerGenerator:
                         self.c.linkRect("", day_id(d),
                                         (cx, cy - day_h, cx + day_w, cy),
                                         relative=1, thickness=0)
+            # Months whose grid needs more than six rows (e.g. a month that
+            # starts on a Sunday with a Monday week start) get a taller card.
+            # The extra height comes from the row gap below the card.
+            weeks_needed = len(cal.monthdatescalendar(self.year, month))
+            if weeks_needed > 6:
+                extra = (weeks_needed - 6) * day_h
+                draw_box(self.c, x, top - cell_h + 14 - extra, cell_w,
+                         cell_h - 14 + extra, fill=FILL_GRAY)
+                # Redraw the grid on top of the taller card.
+                for i, label in enumerate(labels):
+                    draw_centered(self.c, label[:1], x + day_w * (i + 0.5),
+                                  grid_top - 7, 5.5 if self.compact else 6)
+                for week_index, week in enumerate(cal.monthdatescalendar(self.year, month)):
+                    for day_index, d in enumerate(week):
+                        cy = grid_y - week_index * day_h
+                        cx = x + day_index * day_w
+                        if d.month == month:
+                            draw_centered(self.c, str(d.day),
+                                          cx + day_w / 2, cy - day_h / 2 - 1,
+                                          6.5 if not self.compact else 5.8)
+                            self.c.linkRect("", day_id(d),
+                                            (cx, cy - day_h, cx + day_w, cy),
+                                            relative=1, thickness=0)
         self.finish_page()
 
     def month_page(self, month: int) -> None:
@@ -191,10 +226,10 @@ class PlannerGenerator:
         for i, label in enumerate(["Wk"] + weekdays):
             cx = x0 + i * col_w if i == 0 else x0 + col_w + (i - 1) * day_w
             dw = col_w if i == 0 else day_w
-            set_black(self.c)
-            self.c.rect(cx, header_y - 18, dw, 18, fill=0, stroke=1)
+            draw_box(self.c, cx, header_y - 18, dw, 18, fill=HEADER_FILL,
+                     radius=3)
             draw_centered(self.c, label[:3] if i else label,
-                          cx + dw / 2, header_y - 12, 7)
+                          cx + dw / 2, header_y - 12, 7, bold=True)
 
         weeks = cal.monthdatescalendar(self.year, month)
         table_top = header_y - 18
@@ -205,9 +240,10 @@ class PlannerGenerator:
             set_black(self.c)
             wk_num = week[0].isocalendar().week
             cx = x0
-            self.c.rect(cx, top - row_h, col_w, row_h, fill=0, stroke=1)
+            draw_box(self.c, cx, top - row_h, col_w, row_h, fill=FILL_GRAY,
+                     radius=3)
             draw_centered(self.c, str(wk_num), cx + col_w / 2,
-                          top - row_h / 2 - 3, 8)
+                          top - row_h / 2 - 3, 8, bold=True)
             if self.week_start == "monday":
                 actual_week = week[0] - timedelta(days=week[0].weekday())
             else:
@@ -220,15 +256,19 @@ class PlannerGenerator:
 
             for i, d in enumerate(week):
                 cx = x0 + col_w + i * day_w
-                self.c.rect(cx, top - row_h, day_w, row_h, fill=0, stroke=1)
                 if d.month == month:
+                    draw_box(self.c, cx, top - row_h, day_w, row_h,
+                             radius=3)
                     c = self.c
                     c.setFillColorRGB(*BLACK)
-                    c.setFont("Helvetica-Bold", 9)
+                    c.setFont(FONT_SEMIBOLD, 9)
                     c.drawString(cx + 4, top - 12, str(d.day))
                     c.linkRect("", day_id(d),
                                (cx + 2, top - row_h + 2, cx + day_w - 2, top - 2),
                                relative=1, thickness=0)
+                else:
+                    draw_box(self.c, cx, top - row_h, day_w, row_h,
+                             fill=FILL_GRAY, radius=3)
         self.finish_page()
 
     def week_page(self, week_start_date: date) -> None:
@@ -262,11 +302,15 @@ class PlannerGenerator:
         for i, title in enumerate(sections):
             top_s = reflect_top - i * section_h
             draw_text(self.c, title, left, top_s - 10, 8, True)
+            # The first rule under the header is black; the rest are gray.
+            self.c.setStrokeColorRGB(*BLACK)
+            self.c.setLineWidth(0.8)
+            self.c.line(left, top_s - 14, left + width, top_s - 14)
             set_gray(self.c)
-            line_y = top_s - 18
-            for _ in range(int(section_h / 14)):
+            line_y = top_s - 14 - 20
+            while line_y > top_s - section_h + 10:
                 self.c.line(left, line_y, left + width, line_y)
-                line_y -= 14
+                line_y -= 20
         self.finish_page()
 
     def daily_page(self, d: date) -> None:
@@ -283,7 +327,7 @@ class PlannerGenerator:
                       "Month", month_id(d),
                       "Year Overview", year_id(self.year))
 
-        table_top = y - 38
+        table_top = y - 20
         left = self.margin
         width = self.page_width - 2 * self.margin
         fractions = [0.16, 0.20, 0.42, 0.11, 0.11]
@@ -294,13 +338,19 @@ class PlannerGenerator:
 
         set_black(self.c)
         header_h = 22
-        self.c.rect(left, table_top - header_h, width, header_h, fill=0, stroke=1)
+        draw_box(self.c, left, table_top - header_h, width, header_h,
+                 fill=HEADER_FILL, radius=4)
+        # Keep a plain full-width rect for the header so downstream layout
+        # checks can identify the table boundary.
+        self.c.rect(left, table_top - header_h, width, header_h, fill=0, stroke=0)
         cx = left
         size = 7 if not self.compact else 6
         for i, (fraction, header) in enumerate(zip(fractions, headers)):
             cw = width * fraction
             if i:
-                self.c.line(cx, table_top - header_h, cx, table_top)
+                self.c.setStrokeColorRGB(*RULE_GRAY)
+                self.c.setLineWidth(0.5)
+                self.c.line(cx, table_top - header_h + 3, cx, table_top - 3)
             draw_centered(self.c, header, cx + cw / 2, table_top - 14, size, True)
             cx += cw
 
@@ -321,20 +371,26 @@ class PlannerGenerator:
         for i in range(row_count):
             top = top_for_rows - i * row_h
             set_gray(self.c)
+            self.c.setStrokeColorRGB(*RULE_GRAY)
+            self.c.setLineWidth(0.5)
             self.c.rect(left, top - row_h, width, row_h, fill=0, stroke=1)
             cx = left
             for fraction in fractions[:-1]:
                 cx += width * fraction
-                self.c.line(cx, top - row_h, cx, top)
+                self.c.line(cx, top - row_h + 2, cx, top - 2)
 
         notes_top = top_for_rows - table_height - 12
         draw_text(self.c, "Notes", left, notes_top - 9, 8, True)
-        set_gray(self.c)
         gap = 10
         column_width = (width - gap) / 2
         right_column = left + column_width + gap
-        line_y = notes_top - 20
         line_spacing = 20 if not self.compact else 18
+        # Black rule right under the header, evenly spaced with the ruled lines.
+        self.c.setStrokeColorRGB(*BLACK)
+        self.c.setLineWidth(0.8)
+        self.c.line(left, notes_top - 16, left + width, notes_top - 16)
+        set_gray(self.c)
+        line_y = notes_top - 16 - line_spacing
         while line_y > self.margin + 22:
             self.c.line(left, line_y, left + column_width, line_y)
             self.c.line(right_column, line_y, left + width, line_y)

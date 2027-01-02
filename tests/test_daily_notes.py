@@ -46,6 +46,8 @@ class DailyNotesTests(unittest.TestCase):
                 for call in canvas.line.call_args_list:
                     x1, y1, x2, y2 = call.args
                     if y1 == y2 and 50 < y1 < notes_y:
+                        if x1 == planner.margin and x2 == profile.width - planner.margin:
+                            continue  # Full-width black rule under "Notes".
                         rows[y1].append((x1, x2))
 
                 self.assertGreaterEqual(len(rows), 2)
